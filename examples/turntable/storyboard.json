@@ -1,0 +1,250 @@
+{
+  "fps": 60,
+  "shots": [
+    {
+      "id": "S01",
+      "start": 0,
+      "end": 420,
+      "event": "E01",
+      "camera": "窗边缓推至木柜",
+      "assets": [
+        "room",
+        "deck"
+      ],
+      "depends_on": [],
+      "preserve": [
+        "窗光方向",
+        "唱臂归位"
+      ],
+      "options": [
+        {
+          "mode": "code",
+          "cost": 2,
+          "builds": [
+            "room",
+            "deck"
+          ],
+          "generated_frames": 0
+        },
+        {
+          "mode": "pixel",
+          "cost": 7,
+          "builds": [],
+          "generated_frames": 420
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "start": 420,
+      "end": 720,
+      "event": "E02",
+      "camera": "人物侧脸近景",
+      "assets": [
+        "listener"
+      ],
+      "depends_on": [],
+      "preserve": [
+        "人物身份"
+      ],
+      "options": [
+        {
+          "mode": "pixel",
+          "cost": 6,
+          "builds": [],
+          "generated_frames": 300
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "start": 720,
+      "end": 1140,
+      "event": "E03",
+      "camera": "斜俯拍，跟随唱片下降",
+      "assets": [
+        "deck",
+        "vinyl",
+        "listener"
+      ],
+      "depends_on": [
+        "S01",
+        "S02"
+      ],
+      "preserve": [
+        "唱片边缘",
+        "主轴对位",
+        "手指遮挡"
+      ],
+      "options": [
+        {
+          "mode": "hybrid",
+          "cost": 6,
+          "builds": [
+            "deck",
+            "vinyl"
+          ],
+          "generated_frames": 240
+        },
+        {
+          "mode": "pixel",
+          "cost": 13,
+          "builds": [],
+          "generated_frames": 420
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "start": 1140,
+      "end": 1560,
+      "event": "E04",
+      "camera": "沿盘面横移",
+      "assets": [
+        "deck",
+        "vinyl"
+      ],
+      "depends_on": [
+        "S03"
+      ],
+      "preserve": [
+        "红色标签转角"
+      ],
+      "options": [
+        {
+          "mode": "code",
+          "cost": 2,
+          "builds": [
+            "deck",
+            "vinyl"
+          ],
+          "generated_frames": 0
+        },
+        {
+          "mode": "pixel",
+          "cost": 7,
+          "builds": [],
+          "generated_frames": 420
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "start": 1560,
+      "end": 2100,
+      "event": "E05",
+      "camera": "微距跟焦针尖",
+      "assets": [
+        "deck",
+        "vinyl"
+      ],
+      "depends_on": [
+        "S04"
+      ],
+      "preserve": [
+        "接触帧与声音同步"
+      ],
+      "options": [
+        {
+          "mode": "code",
+          "cost": 2,
+          "builds": [
+            "deck",
+            "vinyl"
+          ],
+          "generated_frames": 0
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "start": 2100,
+      "end": 2340,
+      "event": "E06",
+      "camera": "侧脸特写",
+      "assets": [
+        "listener"
+      ],
+      "depends_on": [
+        "S02"
+      ],
+      "preserve": [
+        "人物身份",
+        "窗光方向"
+      ],
+      "options": [
+        {
+          "mode": "pixel",
+          "cost": 5,
+          "builds": [],
+          "generated_frames": 240
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "start": 2340,
+      "end": 3000,
+      "event": "E07",
+      "camera": "俯拍拉高",
+      "assets": [
+        "vinyl",
+        "deck"
+      ],
+      "depends_on": [
+        "S05"
+      ],
+      "preserve": [
+        "唱针接触",
+        "唱片相位"
+      ],
+      "options": [
+        {
+          "mode": "code",
+          "cost": 2,
+          "builds": [
+            "vinyl",
+            "deck"
+          ],
+          "generated_frames": 0
+        },
+        {
+          "mode": "pixel",
+          "cost": 8,
+          "builds": [],
+          "generated_frames": 660
+        }
+      ]
+    },
+    {
+      "id": "S08",
+      "start": 3000,
+      "end": 3600,
+      "event": "E08",
+      "camera": "环绕至整机全景",
+      "assets": [
+        "room",
+        "deck",
+        "vinyl"
+      ],
+      "depends_on": [
+        "S07"
+      ],
+      "preserve": [
+        "最后两秒落版"
+      ],
+      "options": [
+        {
+          "mode": "code",
+          "cost": 2,
+          "builds": [
+            "room",
+            "deck",
+            "vinyl"
+          ],
+          "generated_frames": 0
+        }
+      ]
+    }
+  ]
+}

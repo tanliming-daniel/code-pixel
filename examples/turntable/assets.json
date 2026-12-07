@@ -1,0 +1,22 @@
+{
+  "deck": {
+    "version": "v1",
+    "setup": 10,
+    "description": "象牙色唱片机"
+  },
+  "room": {
+    "version": "v1",
+    "setup": 3,
+    "description": "窗边客厅"
+  },
+  "vinyl": {
+    "version": "v1",
+    "setup": 2,
+    "description": "朱红纸标唱片"
+  },
+  "listener": {
+    "version": "v1",
+    "setup": 0,
+    "description": "听者人物参考"
+  }
+}

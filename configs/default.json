@@ -1,0 +1,13 @@
+{
+  "strategy": "global",
+  "budget": 60,
+  "seed": 42,
+  "backend": "dry-run",
+  "max_retries": 0,
+  "models": {
+    "writer": null,
+    "director": null,
+    "reviewer": null,
+    "video": null
+  }
+}

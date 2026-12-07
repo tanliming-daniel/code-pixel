@@ -1,0 +1,1 @@
+"""Code–Pixel research framework."""
