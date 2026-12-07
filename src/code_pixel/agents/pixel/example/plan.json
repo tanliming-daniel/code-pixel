@@ -11,13 +11,9 @@
         "S04"
       ],
       "pixel": {
-        "input": "last",
-        "prompt": "Select one ivory sleeve. End on the vermilion label framing of the supplied image.",
-        "refs": [
-          {
-            "shot": "S04",
-            "artifact": "first_frame"
-          }
+        "intent": "听众选出一张象牙色封套的唱片，镜头结束时对齐朱红色唱片标签的构图。",
+        "required": [
+          "S04.first_frame"
         ]
       }
     },
@@ -28,14 +24,7 @@
         "generated_frames": 300
       },
       "pixel": {
-        "input": "reference",
-        "prompt": "Add only hands gently guiding the existing disc at its edges. Release outward before the platter closes the gap. Preserve the single continuous macro dolly.",
-        "refs": [
-          {
-            "shot": "S03",
-            "artifact": "video"
-          }
-        ]
+        "intent": "双手沿边缘引导唱片落下，在放稳前向外松手，保持连续的微距推进。"
       }
     },
     {

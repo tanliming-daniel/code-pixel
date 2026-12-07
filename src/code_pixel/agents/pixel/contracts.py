@@ -3,8 +3,11 @@ from dataclasses import dataclass
 from typing import Protocol
 
 
-class DecisionModel(Protocol):
+class MultimodalModel(Protocol):
+    """One model handles both shot decisions and visual review."""
     identity: str
+
+    def require_vision(self) -> None: ...
 
     def respond(self, instruction: str, context: dict, images: list[tuple[str, bytes]]) -> dict: ...
 

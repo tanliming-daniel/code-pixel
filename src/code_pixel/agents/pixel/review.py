@@ -1,4 +1,4 @@
-"""Collect grounded observations separately from the decision model."""
+"""Review samples in a separate prompt using the same multimodal model."""
 from . import tools
 from .contracts import validate_review
 from .policy import REVIEW
@@ -8,8 +8,6 @@ def review(model, intent, paths, video, attempt, prompt):
     seconds = tools.duration(video)
     if abs(seconds - intent["seconds"]) > 0.35:
         return dict(verdict="manual", issue="Duration mismatch", evidence=[], seconds=seconds)
-    if model is None:
-        return dict(verdict="manual", issue="No visual reviewer", evidence=[], seconds=seconds)
     start, end = [(n - intent["start"]) / intent["fps"] for n in intent["edit_window"]]
     # Sample the actual edit window more densely than the protected tail.
     end = min(end, seconds)

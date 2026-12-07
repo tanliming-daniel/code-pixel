@@ -4,17 +4,21 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from code_pixel.agents.pixel.h3 import H3
-from code_pixel.agents.pixel.worker import jobs, tick
+from code_pixel.agents.pixel.agent import PixelAgent
+from code_pixel.agents.pixel.context import intents
 from code_pixel.pipeline import read
 from code_pixel.state import write
 
 
 class HttpTest(TestCase):
     @patch.dict("os.environ", {"MINIMAX_H3_API_KEY": ""})
-    def test_one_request_after_publication(self):
+    @patch("code_pixel.agents.pixel.tools.duration", return_value=5)
+    @patch("code_pixel.agents.pixel.tools.frames", side_effect=lambda p, label, ts: [
+        (f"{label}@{t:.3f}", b"jpeg") for t in ts])
+    def test_one_request_after_publication(self, frames, duration):
         calls = []
         fake_video = b"0000ftypmp42"
 
@@ -41,7 +45,7 @@ class HttpTest(TestCase):
                     self.reply(b'{"status":"completed"}')
 
         example = Path(__file__).parent / "example"
-        tasks = list(jobs(read(example / "plan.json"), {}, None))
+        tasks = list(intents(read(example / "plan.json")))
         with TemporaryDirectory() as tmp, HTTPServer(("127.0.0.1", 0), Handler) as http:
             thread = Thread(target=http.serve_forever, daemon=True)
             thread.start()
@@ -49,18 +53,26 @@ class HttpTest(TestCase):
                 client = H3(f"http://127.0.0.1:{http.server_port}")
                 state = Path(tmp) / "state.json"
                 out = Path(tmp) / "pixel"
+                model = Mock(identity="mock-vl")
+                model.respond.side_effect = [
+                    dict(action="generate", input="reference", refs=["S03.video"], prompt="Add hands"),
+                    dict(verdict="accept", issue="Matched", evidence=["candidate@0.000", "base@0.000"]),
+                ]
+                agent = PixelAgent(state, out, model, client)
+
                 def step():
-                    return tick(tasks, state, out, client)["S03"]
+                    return agent.tick(tasks)["S03"]
+
                 self.assertEqual(step()["status"], "waiting")
                 (Path(tmp) / "base.mp4").write_bytes(b"source-plate")
                 write(state, {"code": {"S03": {"status": "ready", "version": "1",
                                                "artifacts": {"video": "base.mp4"}}}})
-                self.assertEqual(step()["status"], "queued")
+                self.assertEqual(step()["status"], "submitted")
                 self.assertEqual(step()["status"], "in_progress")
                 done = step()
-                self.assertEqual(done["status"], "completed")
+                self.assertEqual(done["status"], "accepted")
                 self.assertEqual(step(), done)
-                self.assertEqual((out / done["video"]).read_bytes(), fake_video)
+                self.assertEqual((out / done["candidate"]).read_bytes(), fake_video)
                 self.assertEqual([c[0] for c in calls], [
                     "/v1/videos", "/v1/videos/local_001", "/v1/videos/local_001",
                     "/v1/videos/local_001/content"])

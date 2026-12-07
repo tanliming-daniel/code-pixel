@@ -7,20 +7,19 @@ from ...pipeline import read
 from ...state import write
 from . import tools
 from .context import fingerprint, snapshot
-from .contracts import DecisionModel, Limits, VideoProvider, validate_action
+from .contracts import MultimodalModel, Limits, VideoProvider, validate_action
 from .ledger import Ledger, PENDING
 from .policy import DECIDE, REVIEW
 from .review import review
 
 
 class PixelAgent:
-    def __init__(self, state: Path, out: Path, brain: DecisionModel,
-                 provider: VideoProvider, reviewer: DecisionModel | None = None,
-                 limits=Limits()):
+    def __init__(self, state: Path, out: Path, model: MultimodalModel,
+                 provider: VideoProvider, limits=Limits()):
         self.state, self.out = state, out
-        self.brain, self.reviewer, self.limits = brain, reviewer, limits
+        self.model, self.limits = model, limits
         self.ledger = Ledger(out, provider, limits)
-        self.policy = fingerprint([brain.identity, getattr(reviewer, "identity", None),
+        self.policy = fingerprint([model.identity,
                                    self.ledger.endpoint, DECIDE, REVIEW, asdict(limits)])
 
     def tick(self, tasks):
@@ -87,7 +86,7 @@ class PixelAgent:
                 if not video.is_file():
                     return finish("unverified", reason="Downloaded candidate missing")
                 try:
-                    finding = review(self.reviewer, intent, paths, video,
+                    finding = review(self.model, intent, paths, video,
                                      len(session["attempts"]) - 1, session["prompt"])
                 except (OSError, ValueError, KeyError, IndexError, TypeError, TimeoutExpired) as exc:
                     return finish("unverified", candidate=candidate, reason=str(exc))
@@ -101,6 +100,7 @@ class PixelAgent:
                 if len(session["attempts"]) >= self.limits.submissions:
                     return finish("budget_exhausted", candidate=candidate, review=finding)
                 write(path, session)
+            self.model.require_vision()
             if "prepared" in session:
                 action = session["prepared"]
                 try:
@@ -126,7 +126,7 @@ class PixelAgent:
             if snapshot(intent, self.state)[0] != ready:
                 return {"status": "stale"}
             images = []
-            if session.get("inspection") and getattr(self.brain, "vision", False):
+            if session.get("inspection"):
                 item = session["inspection"]
                 try:
                     images = tools.frames(paths[item["asset"]], item["asset"], item["times"])
@@ -135,12 +135,11 @@ class PixelAgent:
                     history.append({"inspection_error": str(exc)})
             context = dict(phase="decision", intent=intent, assets=ready["assets"],
                            index=session["turns"], limits=asdict(self.limits),
-                           attempts=len(session["attempts"]), history=history,
-                           vision=getattr(self.brain, "vision", False))
+                           attempts=len(session["attempts"]), history=history)
             session["turns"] += 1
             write(path, session)
             try:
-                action = validate_action(self.brain.respond(DECIDE, context, images),
+                action = validate_action(self.model.respond(DECIDE, context, images),
                                          ready["assets"], intent)
             except (ValueError, KeyError, IndexError, TypeError) as exc:
                 history.append({"invalid_action": str(exc)})
@@ -148,7 +147,7 @@ class PixelAgent:
                 continue
             history.append({"action": action})
             if action["action"] == "stop":
-                return finish("fallback" if intent["base"] else "manual", reason=action["reason"])
+                return finish("stopped", reason=action["reason"])
             if action["action"] == "inspect":
                 rid = action["asset"]
                 media = paths[rid]
@@ -162,8 +161,7 @@ class PixelAgent:
                         if action["times"] != [0]:
                             raise ValueError("Still images use timestamp 0")
                     session["inspection"] = action
-                    history.append(dict(asset=rid, seconds=seconds, times=action["times"],
-                                        visual=getattr(self.brain, "vision", False)))
+                    history.append(dict(asset=rid, seconds=seconds, times=action["times"]))
                 except (OSError, ValueError, TimeoutExpired) as exc:
                     history.append({"inspection_error": str(exc)})
                 write(path, session)

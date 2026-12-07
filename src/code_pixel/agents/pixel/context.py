@@ -31,9 +31,10 @@ def intents(plan, bindings=None, fps=None, board=None, script=None):
             continue
         meta = shots.get(key, {})
         spec = row.get("pixel", (bindings or {}).get(key, {}))
-        refs = [r["shot"] + "." + r["artifact"] for r in spec.get("refs", [])]
+        if {"prompt", "input", "refs"}.intersection(spec):
+            raise ValueError(f"{key}: specify intent and required/optional asset IDs instead of prompt/input/refs")
         base = spec.get("base", key + ".video") if mode == "hybrid" else None
-        required = list(spec.get("required", refs))
+        required = list(spec.get("required", []))
         optional = list(spec.get("optional", []))
         if base and base not in required:
             required.append(base)
@@ -58,7 +59,7 @@ def intents(plan, bindings=None, fps=None, board=None, script=None):
         if (len(window) != 2 or any(type(n) is not int for n in [start, end, *window])
                 or not 0 <= start <= window[0] < window[1] <= end):
             raise ValueError(f"Invalid timeline: {key}")
-        description = spec.get("intent") or row.get("intent") or events.get(meta.get("event")) or spec.get("prompt")
+        description = spec.get("intent") or row.get("intent") or events.get(meta.get("event"))
         if not isinstance(description, str) or not description.strip():
             raise ValueError(f"Missing intent for {key}")
         yield dict(shot=key, mode=mode, intent=description, preserve=row.get("preserve", []),
@@ -66,7 +67,7 @@ def intents(plan, bindings=None, fps=None, board=None, script=None):
                    edit_window=window, fps=fps, frames=frames, seconds=max(4, frames / fps),
                    required=required, optional=optional, base=base, seed=spec.get("seed", 42),
                    depends_on=[d for d in deps if modes[d] != "pixel"],
-                   versions=row.get("versions", {}), guidance=spec.get("prompt", ""))
+                   versions=row.get("versions", {}))
 
 
 def snapshot(intent, state_file):

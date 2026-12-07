@@ -42,17 +42,18 @@ class AgentTests(TestCase):
         self.provider = Mock(url="http://localhost", model="mock")
         self.provider.submit.return_value = "id1"
         self.provider.poll.return_value = ("completed", MP4)
-        self.brain = Mock(identity="brain", vision=True)
-        self.brain.respond.return_value = GENERATE
-        self.critic = Mock(identity="critic")
-        self.critic.respond.return_value = ACCEPT
+        self.model = Mock(identity="multimodal")
+        self.decision = Mock(return_value=GENERATE)
+        self.review = Mock(return_value=ACCEPT)
+        phases = {"decision": self.decision, "review": self.review}
+        self.model.respond.side_effect = lambda prompt, ctx, images: phases[ctx["phase"]](prompt, ctx, images)
         for name, fn in (("frames", samples), ("duration", lambda p: 5.0)):
             mock = patch.object(tools, name, side_effect=fn)
             mock.start()
             self.addCleanup(mock.stop)
 
     def agent(self, limits=Limits()):
-        return PixelAgent(self.state, self.out, self.brain, self.provider, self.critic, limits)
+        return PixelAgent(self.state, self.out, self.model, self.provider, limits)
 
     def step(self, agent=None):
         return (agent or self.agent()).tick(self.tasks)["S03"]["status"]
@@ -71,22 +72,28 @@ class AgentTests(TestCase):
     def test_wait_inspect_resume_and_accept(self):
         self.state.unlink()
         self.assertEqual(self.step(), "waiting")
-        self.brain.respond.assert_not_called()
+        self.model.require_vision.assert_not_called()
+        self.model.respond.assert_not_called()
         write(self.state, self.data)
-        self.brain.respond.side_effect = [dict(action="inspect", asset="S03.video", times=[0, 1]), GENERATE]
+        self.decision.side_effect = [dict(action="inspect", asset="S03.video", times=[0, 1]), GENERATE]
         self.assertEqual(self.step(), "submitted")
-        self.assertEqual(len(self.brain.respond.call_args.args[2]), 2)
+        self.assertEqual(len(self.decision.call_args.args[2]), 2)
         self.assertEqual(self.step(), "accepted")
         self.assertEqual(self.step(), "accepted")
         self.provider.submit.assert_called_once()
-        self.critic.respond.assert_called_once()
+        self.review.assert_called_once()
+        self.assertEqual([call.args[1]["phase"] for call in self.model.respond.call_args_list],
+                         ["decision", "decision", "review"])
 
     def test_failed_inspection_can_be_revised(self):
         tools.frames.side_effect = ValueError("Missing sample")
-        self.brain.respond.side_effect = [dict(action="inspect", asset="S03.video", times=[1]),
+        self.decision.side_effect = [dict(action="inspect", asset="S03.video", times=[1]),
                                           dict(action="stop", reason="Needs source check")]
-        self.assertEqual(self.step(), "fallback")
-        self.assertEqual(self.brain.respond.call_args.args[1]["history"][-2],
+        self.assertEqual(self.step(), "stopped")
+        result = read(self.out / "pixel.json")["S03"]
+        self.assertEqual(result["reason"], "Needs source check")
+        self.assertNotIn("candidate", result)
+        self.assertEqual(self.decision.call_args.args[1]["history"][-2],
                          {"inspection_error": "Missing sample"})
         self.provider.submit.assert_not_called()
 
@@ -96,25 +103,25 @@ class AgentTests(TestCase):
         self.data["code"]["S04"] = dict(status="ready", version="1", artifacts={"first_frame": "end.png"})
         (self.root / "end.png").write_bytes(b"img")
         write(self.state, self.data)
-        self.brain.respond.return_value = dict(GENERATE, input="last", refs=["S04.first_frame"])
+        self.decision.return_value = dict(GENERATE, input="last", refs=["S04.first_frame"])
         result = self.agent().tick(self.tasks)
         self.assertEqual(result["S02"]["status"], "submitted")
         job, files = self.provider.submit.call_args.args
         self.assertEqual((job["input"], job["seconds"], files), ("last", 4, [(".png", b"img")]))
 
     def test_invalid_action_repaired_before_request(self):
-        self.brain.respond.side_effect = [dict(GENERATE, refs=["../../secret"]), GENERATE]
+        self.decision.side_effect = [dict(GENERATE, refs=["../../secret"]), GENERATE]
         self.assertEqual(self.step(), "submitted")
         self.provider.submit.assert_called_once()
-        self.assertIn("invalid_action", self.brain.respond.call_args.args[1]["history"][0])
+        self.assertIn("invalid_action", self.decision.call_args.args[1]["history"][0])
 
     def test_invalid_loop_stops(self):
-        self.brain.respond.return_value = dict(GENERATE, input="text", refs=[])
+        self.decision.return_value = dict(GENERATE, input="text", refs=[])
         self.assertEqual(self.step(self.agent(Limits(turns=2))), "turn_limit")
         self.provider.submit.assert_not_called()
 
     def test_retry_budget_and_seed(self):
-        self.critic.respond.return_value = dict(ACCEPT, verdict="retry")
+        self.review.return_value = dict(ACCEPT, verdict="retry")
         self.assertEqual([self.step() for _ in range(3)], ["submitted", "submitted", "budget_exhausted"])
         self.assertEqual([c.args[0]["seed"] for c in self.provider.submit.call_args_list], [42, 43])
 
@@ -140,7 +147,7 @@ class AgentTests(TestCase):
         self.assertEqual(self.step(), "submitted")
         self.assertEqual(self.step(), "accepted")
         self.provider.submit.assert_called_once()
-        self.brain.respond.assert_called_once()
+        self.decision.assert_called_once()
 
     def test_bad_reference_blocked_before_submission(self):
         tools.duration.side_effect = lambda path: 1.0
@@ -159,18 +166,18 @@ class AgentTests(TestCase):
             self.data["code"]["S03"]["version"] = "next"
             write(self.state, self.data)
             return ACCEPT
-        self.critic.respond.side_effect = changed
+        self.review.side_effect = changed
         self.step()
         self.assertEqual(self.step(), "stale")
         self.assertNotIn("candidate", read(self.out / "pixel.json")["S03"])
 
     def test_no_ungrounded_acceptance(self):
-        self.critic.respond.return_value = dict(ACCEPT, evidence=["candidate@99.0"])
+        self.review.return_value = dict(ACCEPT, evidence=["candidate@99.0"])
         self.step()
         self.assertEqual(self.step(), "unverified")
 
     def test_no_acceptance_without_tail_comparison(self):
-        self.critic.respond.return_value = dict(ACCEPT, evidence=["candidate@0.000", "base@0.000"])
+        self.review.return_value = dict(ACCEPT, evidence=["candidate@0.000", "base@0.000"])
         self.step()
         self.assertEqual(self.step(), "unverified")
 
@@ -183,10 +190,11 @@ class AgentTests(TestCase):
         self.assertEqual(self.step(), "accepted")
         self.provider.submit.assert_called_once()
 
-    def test_missing_reviewer(self):
-        self.critic = None
-        self.step()
-        self.assertEqual(self.step(), "unverified")
+    def test_text_only_model_blocked_before_generation(self):
+        self.model.require_vision.side_effect = ValueError("Multi-image check failed")
+        self.assertEqual(self.step(), "error")
+        self.model.respond.assert_not_called()
+        self.provider.submit.assert_not_called()
 
     def test_replay_stops_at_local_compositing(self):
         fixture = self.root / "replay.json"
@@ -196,7 +204,7 @@ class AgentTests(TestCase):
             (self.root / version / "hands.mp4").write_bytes(MP4)
         video = ReplayVideo(fixture)
         model = ReplayModel(video.records["shots"])
-        agent = PixelAgent(self.state, self.out, model, video, model)
+        agent = PixelAgent(self.state, self.out, model, video)
         self.assertEqual([self.step(agent) for _ in range(3)], ["submitted", "submitted", "needs_composite"])
         self.assertTrue(read(self.out / "pixel.json")["S03"]["simulated"])
 
@@ -206,6 +214,26 @@ class AgentTests(TestCase):
 
 
 class ChatTransportTests(TestCase):
+    @patch.dict("os.environ", {"LLM_MODEL": "mock-vl", "LLM_BASE_URL": "http://localhost/v1"})
+    @patch("code_pixel.agents.pixel.models.subprocess.run")
+    @patch("code_pixel.agents.pixel.models.secrets.SystemRandom.sample", return_value=["red", "blue"])
+    def test_multimodal_check(self, sample, run):
+        run.return_value = Mock(returncode=0, stdout=b"jpeg")
+        client = ChatModel()
+        client.respond = Mock(return_value={"colors": ["blue", "red"]})
+        with self.assertRaisesRegex(ValueError, "Multi-image"):
+            client.require_vision()
+        with self.assertRaisesRegex(ValueError, "restart"):
+            client.require_vision()
+        client.respond.assert_called_once()
+        client = ChatModel()
+        client.respond = Mock(return_value={"colors": ["red", "blue"]})
+        client.require_vision()
+        client.require_vision()
+        client.respond.assert_called_once()
+        self.assertEqual(len(client.respond.call_args.args[2]), 2)
+
+
     def test_text_and_image_chat_contract(self):
         calls = []
 
@@ -223,13 +251,14 @@ class ChatTransportTests(TestCase):
             thread = Thread(target=http.serve_forever, daemon=True)
             thread.start()
             try:
-                for model, vision in [("mock-gpt", False), ("mock-qwen", True)]:
+                for model in ["mock-gpt-vision", "mock-qwen-vl"]:
                     env = {"LLM_BASE_URL": f"http://127.0.0.1:{http.server_port}/v1",
                            "LLM_MODEL": model, "LLM_API_KEY": ""}
                     with patch.dict("os.environ", env):
-                        brain = ChatModel("LLM", vision=vision)
-                        images = [("test", b"jpeg")] if vision else []
-                        self.assertEqual(brain.respond("instruction", {}, images), GENERATE)
+                        client = ChatModel()
+                        self.assertEqual(client.respond("decision", {}, []), GENERATE)
+                        self.assertEqual(client.respond("review", {}, [("test", b"jpeg")]), GENERATE)
+                        self.assertEqual([body["model"] for _, body in calls[-2:]], [model, model])
                 self.assertEqual(calls[0][0], "/v1/chat/completions")
                 self.assertIsInstance(calls[0][1]["messages"][1]["content"], str)
                 self.assertEqual(calls[1][1]["messages"][1]["content"][-1]["type"], "image_url")

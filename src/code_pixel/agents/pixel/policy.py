@@ -6,7 +6,7 @@ Return exactly one JSON object per turn, without markdown. Available actions:
 {"action":"stop","reason":"..."}
 Use only listed assets. Inspect times are in seconds relative to the asset, one to six samples per call.
 Timeline and edit_window are absolute frame numbers. Subtract start and divide by fps to get local seconds.
-Inspect evidence if useful. A text-only inspection returns metadata, not visual evidence.
+Inspect evidence if useful. Inspection returns labeled frames.
 H3 inputs: text takes zero refs, first or last one image, pair two images in start/end order,
 reference takes one or more images or videos. Hybrid must include its own base video.
 A reference is guidance, not a guaranteed aligned boundary. Do not invent asset IDs.

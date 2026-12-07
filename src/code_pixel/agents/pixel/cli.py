@@ -1,4 +1,4 @@
-"""Explicit opt-in CLI, isolated from the legacy fixed-binding command."""
+"""Preview dependencies, replay locally or execute the multimodal agent."""
 import json
 import os
 import shutil
@@ -14,12 +14,16 @@ from .models import ChatModel, ReplayModel
 from .providers import ReplayVideo
 
 
-def run(args, plan, fps):
+def run(args):
+    plan = read(args.plan)
+    fps = args.fps
     board, script = None, None
     if isinstance(plan, list):
         root = args.plan.parent.parent
         if (root / "storyboard.json").exists():
             board = read(root / "storyboard.json")
+            if fps is None:
+                fps = board["fps"]
         if (root / "script.json").exists():
             script = read(root / "script.json")
     tasks = list(intents(plan, read(args.bindings) if args.bindings else {}, fps, board, script))
@@ -29,14 +33,13 @@ def run(args, plan, fps):
         raise ValueError("Set FFMPEG to the executable path for media checks and review")
     if args.replay:
         provider = ReplayVideo(args.replay)
-        brain = ReplayModel(provider.records["shots"])
-        agent = PixelAgent(args.state, args.out / "replay", brain, provider, brain, limits)
+        model = ReplayModel(provider.records["shots"])
+        agent = PixelAgent(args.state, args.out / "replay", model, provider, limits)
     elif args.execute:
-        brain = ChatModel("LLM", vision=args.vision)
-        reviewer = ChatModel("VLM", vision=True) if os.getenv("VLM_MODEL") else None
+        model = ChatModel()
         provider = H3(os.getenv("MINIMAX_H3_BASE_URL", ""),
                       os.getenv("MINIMAX_H3_MODEL", "/root/nas/models/MiniMax-H3"))
-        agent = PixelAgent(args.state, args.out / "agentic", brain, provider, reviewer, limits)
+        agent = PixelAgent(args.state, args.out / "agentic", model, provider, limits)
     previous = None
     started = time.monotonic()
     while True:
@@ -50,7 +53,7 @@ def run(args, plan, fps):
         if not args.watch:
             statuses = {r["status"] for r in report.values()}
             if not statuses.intersection(PENDING | {"submitted", "stale"}):
-                if statuses - {"ready", "waiting", "accepted", "needs_composite", "needs_source", "fallback"}:
+                if statuses - {"ready", "waiting", "accepted", "needs_composite", "needs_source"}:
                     raise SystemExit(1)
                 return
             if time.monotonic() - started >= args.timeout:
