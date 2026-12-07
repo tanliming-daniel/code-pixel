@@ -1,0 +1,39 @@
+{
+  "fps": 60,
+  "shots": [
+    {
+      "shot": "S03",
+      "start": 180,
+      "end": 480,
+      "choice": {
+        "mode": "hybrid",
+        "generated_frames": 300
+      },
+      "intent": "双手扶住唱片，放平并退出，镜头持续推进至唱纹微距。",
+      "preserve": [
+        "唱片与主轴对位",
+        "盘沿与手指遮挡",
+        "第 8 秒相机速度和红标相位"
+      ],
+      "pixel": {
+        "required": [
+          "S03.video"
+        ],
+        "optional": [
+          "S04.first_frame"
+        ],
+        "edit_window": [
+          180,
+          300
+        ]
+      }
+    },
+    {
+      "shot": "S04",
+      "choice": {
+        "mode": "code",
+        "generated_frames": 0
+      }
+    }
+  ]
+}

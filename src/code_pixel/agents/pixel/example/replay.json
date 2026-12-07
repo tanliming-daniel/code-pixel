@@ -1,0 +1,54 @@
+{
+  "videos": {
+    "S03-42": "v3/hands.mp4",
+    "S03-43": "v4/hands.mp4"
+  },
+  "shots": {
+    "S03": {
+      "decision": [
+        {
+          "action": "inspect",
+          "asset": "S03.video",
+          "times": [
+            0,
+            1.28,
+            4.9
+          ]
+        },
+        {
+          "action": "generate",
+          "input": "reference",
+          "refs": [
+            "S03.video"
+          ],
+          "prompt": "Add two adult hands holding the existing disc at its left edges. Follow the original lowering motion and release. Preserve the continuous dolly and record."
+        },
+        {
+          "action": "generate",
+          "input": "reference",
+          "refs": [
+            "S03.video"
+          ],
+          "prompt": "Guide the existing disc from opposite outer edges. Release outward before it seats. Keep fingers out of the gap. Preserve all camera motion."
+        }
+      ],
+      "review": [
+        {
+          "verdict": "retry",
+          "issue": "脚本回放：近侧指尖与盘沿存在穿插风险，改为两侧扶持。",
+          "evidence": [
+            "candidate@1.333"
+          ]
+        },
+        {
+          "verdict": "composite",
+          "issue": "脚本回放：手势改善，推进时序偏离底片。仅保留手部区域并复核。",
+          "evidence": [
+            "candidate@1.333",
+            "candidate@1.920"
+          ]
+        }
+      ]
+    }
+  }
+}
