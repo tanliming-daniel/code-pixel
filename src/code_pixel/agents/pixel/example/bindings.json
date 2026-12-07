@@ -1,0 +1,26 @@
+{
+  "S02": {
+    "input": "text",
+    "prompt": "A listener chooses an LP in soft window light. A quiet rustle of paper."
+  },
+  "S03": {
+    "input": "reference",
+    "prompt": "Keep the supplied camera path. Add two hands gently guiding the disc by its edges. Release outward before contact.",
+    "refs": [
+      {
+        "shot": "S03",
+        "artifact": "video"
+      }
+    ]
+  },
+  "S06": {
+    "input": "reference",
+    "prompt": "The same listener closes her eyes in the warm window light.",
+    "refs": [
+      {
+        "shot": "S01",
+        "artifact": "first_frame"
+      }
+    ]
+  }
+}

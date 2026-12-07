@@ -1,0 +1,49 @@
+{
+  "fps": 60,
+  "shots": [
+    {
+      "shot": "S02",
+      "choice": {
+        "mode": "pixel",
+        "generated_frames": 180
+      },
+      "depends_on": [
+        "S04"
+      ],
+      "pixel": {
+        "input": "last",
+        "prompt": "Select one ivory sleeve. End on the vermilion label framing of the supplied image.",
+        "refs": [
+          {
+            "shot": "S04",
+            "artifact": "first_frame"
+          }
+        ]
+      }
+    },
+    {
+      "shot": "S03",
+      "choice": {
+        "mode": "hybrid",
+        "generated_frames": 300
+      },
+      "pixel": {
+        "input": "reference",
+        "prompt": "Add only hands gently guiding the existing disc at its edges. Release outward before the platter closes the gap. Preserve the single continuous macro dolly.",
+        "refs": [
+          {
+            "shot": "S03",
+            "artifact": "video"
+          }
+        ]
+      }
+    },
+    {
+      "shot": "S04",
+      "choice": {
+        "mode": "code",
+        "generated_frames": 0
+      }
+    }
+  ]
+}

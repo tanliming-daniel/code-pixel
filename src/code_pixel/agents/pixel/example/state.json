@@ -1,0 +1,18 @@
+{
+  "code": {
+    "S03": {
+      "status": "rendering",
+      "version": "v1",
+      "artifacts": {
+        "video": "S03/base.mp4"
+      }
+    },
+    "S04": {
+      "status": "ready",
+      "version": "v1",
+      "artifacts": {
+        "first_frame": "S04/first.png"
+      }
+    }
+  }
+}
